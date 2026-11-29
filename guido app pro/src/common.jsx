@@ -129,6 +129,25 @@ export function GlobalStyle() {
       .flash { animation: flash 1s ease-in-out infinite; }
       @keyframes flash { 0%,100% { box-shadow: 0 0 0 0 rgba(210,58,44,0.5); } 50% { box-shadow: 0 0 0 8px rgba(210,58,44,0); } }
       @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+      /* --- Console admin : navigation latérale (responsive) --- */
+      .admin-body { display: flex; max-width: 1180px; margin: 0 auto; align-items: flex-start; }
+      .admin-nav { flex-shrink: 0; width: 232px; border-right: 1px solid ${c.line}; padding: 16px 12px; display: flex; flex-direction: column; gap: 3px; position: sticky; top: 0; }
+      .admin-nav::-webkit-scrollbar { height: 0; width: 0; }
+      .admin-main { flex: 1; min-width: 0; padding: 24px 26px 48px; }
+      .gnav-btn { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 13px; border: none; border-bottom: 2.5px solid transparent; background: transparent; border-radius: 10px; color: ${c.muted}; font-size: 14px; font-weight: 500; text-align: left; white-space: nowrap; transition: background .12s; }
+      .gnav-btn:hover { background: ${c.paper}; }
+      .gnav-btn.on { background: ${c.amberSoft}; color: ${c.ink}; font-weight: 700; }
+      .gnav-badge { margin-left: auto; background: ${c.red}; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 6px; }
+      @media (max-width: 899px) {
+        .admin-body { flex-direction: column; max-width: 960px; }
+        .admin-nav { width: auto; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid ${c.line}; padding: 0 8px; position: static; gap: 2px; }
+        .gnav-btn { width: auto; flex-shrink: 0; border-radius: 0; padding: 13px 12px; }
+        .gnav-btn:hover { background: transparent; }
+        .gnav-btn.on { background: transparent; color: ${c.ink}; border-bottom: 2.5px solid ${c.amber}; border-radius: 0; }
+        .gnav-badge { margin-left: 0; }
+        .admin-main { padding: 20px 16px 40px; }
+      }
     `}</style>
   );
 }
