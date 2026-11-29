@@ -4,15 +4,45 @@ import {
   LayoutDashboard, Users, Plus, Search, Copy, Check, Power, Trash2,
   LogOut, ShieldCheck, X, Mail, Clock, UserPlus, ClipboardList, KeyRound, BellRing,
   Package, Minus, Pencil, AlertTriangle, Eye, EyeOff, Settings, Download, FileText,
-  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter
+  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter, Globe
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import { activerNotifications } from './push';
+import { LANGS, getLang, installAutoTranslate, applyTranslations } from './i18n';
 import {
   c, fieldStyle, labelStyle, subLabel, chipRow, POS_TYPES, PREST_NEXT,
   TYPE_META, STATUS_META, initials, timeAgo, beep,
   Badge, Plate, Pill, NoteBox, GlobalStyle,
 } from './common.jsx';
+
+/* Sélecteur de langue (autonome : agit directement sur le moteur de traduction) */
+function LangSelect({ dark = false }) {
+  const [lg, setLg] = useState(getLang());
+  const [open, setOpen] = useState(false);
+  const cur = LANGS.find((x) => x.code === lg) || LANGS[0];
+  const pick = (code) => { setLg(code); applyTranslations(code); setOpen(false); };
+  return (
+    <div style={{ position: 'relative' }}>
+      <button onClick={() => setOpen((v) => !v)} aria-label="Langue" style={{ display: 'flex', alignItems: 'center', gap: 6, background: dark ? 'rgba(255,255,255,0.1)' : c.surface, color: dark ? '#fff' : c.ink, border: dark ? 'none' : `1px solid ${c.line}`, borderRadius: 10, padding: '8px 11px', fontSize: 13, fontWeight: 600 }}>
+        <Globe size={15} /> <span translate="no" style={{ fontSize: 15 }}>{cur.flag}</span>
+      </button>
+      {open && (
+        <>
+          <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
+          <div className="pop" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, background: c.surface, border: `1px solid ${c.line}`, borderRadius: 12, boxShadow: '0 8px 24px rgba(0,0,0,0.16)', zIndex: 70, minWidth: 184, overflow: 'hidden' }}>
+            {LANGS.map((l, i) => (
+              <button key={l.code} onClick={() => pick(l.code)} translate="no" style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: l.code === lg ? c.paper : 'transparent', padding: '11px 14px', fontSize: 14, fontWeight: l.code === lg ? 800 : 600, color: c.ink, textAlign: 'left', borderBottom: i < LANGS.length - 1 ? `1px solid ${c.line}` : 'none' }}>
+                <span style={{ fontSize: 16 }}>{l.flag}</span>
+                <span style={{ flex: 1 }}>{l.label}</span>
+                {l.code === lg && <Check size={15} color={c.amber} />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 /* Mappage base de données -> objets d'interface */
 const mapMission = (r) => ({
@@ -113,6 +143,7 @@ function Login() {
   const shell = (inner) => (
     <div style={{ minHeight: '100dvh', background: c.asphalt, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div style={{ width: '100%', maxWidth: 380 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}><LangSelect dark /></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 24, justifyContent: 'center' }}>
           <img src="/logo-emblem.png" alt="Guido" style={{ width: 42, height: 42, objectFit: 'contain' }} />
           <div><div style={{ fontSize: 22, fontWeight: 800, color: '#fff', lineHeight: 1 }}>Guido</div><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.06em', textTransform: 'uppercase', marginTop: 3 }}>Dépannage poids lourd</div></div>
@@ -2620,6 +2651,7 @@ function FieldShell({ user, children, onLogout, contact, factures = [], onFactur
               <div><div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1 }}>Guido</div><div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>{user.company} · <span style={{ textTransform: 'capitalize' }}>{user.type}</span></div></div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <LangSelect dark />
               <button onClick={forceRefresh} aria-label="Rafraîchir" style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 10px', fontSize: 12.5, fontWeight: 600 }}><RefreshCw size={14} /></button>
               <button onClick={() => setPwd(true)} aria-label="Mon compte" style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 10px', fontSize: 12.5, fontWeight: 600 }}><KeyRound size={14} /></button>
               <button onClick={onLogout} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 11px', fontSize: 12.5, fontWeight: 600 }}><LogOut size={14} /> Quitter</button>
@@ -3418,6 +3450,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
             {alertsState !== 'on' && (
               <button onClick={onEnableAlerts} style={{ display: 'flex', alignItems: 'center', gap: 6, background: c.amber, color: '#fff', border: 'none', borderRadius: 10, padding: '8px 12px', fontSize: 13, fontWeight: 700 }}><BellRing size={15} /> Activer les alertes</button>
             )}
+            <LangSelect dark />
             <button onClick={forceRefresh} aria-label="Rafraîchir" style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 11px', fontSize: 13, fontWeight: 600 }}><RefreshCw size={15} /></button>
             <button onClick={() => setPwd(true)} aria-label="Mon compte" style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 11px', fontSize: 13, fontWeight: 600 }}><KeyRound size={15} /></button>
             <button onClick={onLogout} style={{ display: 'flex', alignItems: 'center', gap: 7, background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 13px', fontSize: 13, fontWeight: 600 }}><LogOut size={15} /> Déconnexion</button>
@@ -3479,6 +3512,11 @@ export default function App() {
   const seen = useRef(new Set());
   const firstMissions = useRef(true);
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 2400); };
+
+  /* Langue de l'interface (traduction automatique) */
+  const [lang, setLangState] = useState(getLang());
+  useEffect(() => { installAutoTranslate(); }, []);
+  const changerLangue = (l) => { setLangState(l); applyTranslations(l); };
 
   /* Authentification */
   useEffect(() => {
