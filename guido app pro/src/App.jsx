@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Plus, Search, Copy, Check, Power, Trash2,
   LogOut, ShieldCheck, X, Mail, Clock, UserPlus, ClipboardList, KeyRound, BellRing,
   Package, Minus, Pencil, AlertTriangle, Eye, EyeOff, Settings, Download, FileText,
-  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter, Globe
+  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter, Globe, ScrollText
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import { activerNotifications } from './push';
@@ -75,6 +75,21 @@ const mapFacture = (r) => ({
   dateFacture: r.date_facture, path: r.fichier_path,
   createdAt: new Date(r.created_at).getTime(),
 });
+const mapDevis = (r) => ({
+  id: r.id, numero: r.numero, clientId: r.client_id,
+  date: r.date_devis, validite: r.validite,
+  lignes: Array.isArray(r.lignes) ? r.lignes : [],
+  tva: Number(r.tva) || 0, totalHT: Number(r.total_ht) || 0,
+  totalTVA: Number(r.total_tva) || 0, totalTTC: Number(r.total_ttc) || 0,
+  note: r.note, statut: r.statut || 'envoye',
+  createdAt: new Date(r.created_at).getTime(),
+});
+const DEVIS_STATUT = {
+  envoye: { label: 'Envoyé', bg: '#FBEFCC', fg: '#B87D00' },
+  accepte: { label: 'Accepté', bg: '#E0F0E8', fg: '#1E8E5A' },
+  refuse: { label: 'Refusé', bg: '#FBE4E1', fg: '#D23A2C' },
+};
+const euro = (n) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
 /* Audio partagé — débloqué par un geste utilisateur (contrainte iOS) */
 let guidoAudioCtx = null;
@@ -1211,6 +1226,62 @@ async function downloadRapportPDF({ clientNom, jour, items, vById }) {
   doc.setFontSize(8); doc.setTextColor(108, 113, 120);
   doc.text(pdfTxt('Document genere le ' + genere + ' via Guido - guidodepannage.vercel.app'), 105, y, { align: 'center' });
   doc.save(`rapport-${jour}.pdf`);
+}
+
+/* PDF d'un devis */
+async function downloadDevisPDF({ devis, clientNom }) {
+  await loadJsPDF();
+  const { jsPDF } = window.jspdf;
+  const pdfTxt = (s) => String(s == null ? '' : s).replace(/[   ]/g, ' ').replace(/→/g, '->').replace(/—/g, '-').replace(/’/g, "'").replace(/œ/g, 'oe').replace(/€/g, 'EUR');
+  const eur = (n) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' EUR';
+  const fmt = (d) => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const body = (devis.lignes || []).map((l) => [
+    pdfTxt(l.designation || ''),
+    pdfTxt(String(l.qte ?? '')),
+    pdfTxt(eur(l.pu)),
+    pdfTxt(eur((Number(l.qte) || 0) * (Number(l.pu) || 0))),
+  ]);
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(16, 35, 60);
+  doc.text('GUIDO', 14, 18);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(108, 113, 120);
+  doc.text('DEVIS', 14, 23.5);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(12, 26, 46);
+  doc.text(pdfTxt('Devis ' + (devis.numero || '')), 196, 15.5, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(108, 113, 120);
+  doc.text(pdfTxt('Date : ' + fmt(devis.date)), 196, 20.5, { align: 'right' });
+  if (devis.validite) doc.text(pdfTxt('Validite : ' + fmt(devis.validite)), 196, 25, { align: 'right' });
+  doc.text(pdfTxt('Client : ' + (clientNom || '-')), 14, 31);
+  doc.setDrawColor(16, 35, 60); doc.setLineWidth(0.6); doc.line(14, 34, 196, 34);
+  doc.autoTable({
+    startY: 38,
+    head: [['Designation', 'Qte', 'PU HT', 'Montant HT']],
+    body,
+    styles: { font: 'helvetica', fontSize: 9.5, cellPadding: 2.5, textColor: [12, 26, 46], lineColor: [230, 228, 223], lineWidth: 0.1, valign: 'top' },
+    headStyles: { fillColor: [16, 35, 60], textColor: [255, 255, 255], fontSize: 9, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [247, 247, 245] },
+    columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 20, halign: 'right' }, 2: { cellWidth: 32, halign: 'right' }, 3: { cellWidth: 34, halign: 'right' } },
+    margin: { left: 14, right: 14 },
+  });
+  let y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 40) + 8;
+  const lab = (t, v, bold) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(bold ? 11 : 9.5);
+    doc.setTextColor(bold ? 12 : 108, bold ? 26 : 113, bold ? 46 : 120);
+    doc.text(pdfTxt(t), 150, y, { align: 'right' }); doc.text(pdfTxt(v), 196, y, { align: 'right' }); y += bold ? 7 : 5.5;
+  };
+  lab('Total HT', eur(devis.totalHT));
+  lab(`TVA (${devis.tva || 0} %)`, eur(devis.totalTVA));
+  lab('Total TTC', eur(devis.totalTTC), true);
+  if (devis.note) {
+    y += 4; doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(108, 113, 120);
+    doc.text(pdfTxt('Note :'), 14, y); y += 5;
+    doc.setTextColor(12, 26, 46);
+    doc.splitTextToSize(pdfTxt(devis.note), 182).forEach((ln) => { doc.text(ln, 14, y); y += 5; });
+  }
+  const genere = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  doc.setFontSize(8); doc.setTextColor(108, 113, 120);
+  doc.text(pdfTxt('Document genere le ' + genere + ' via Guido - guidodepannage.vercel.app'), 105, 288, { align: 'center' });
+  doc.save(`devis-${devis.numero || 'guido'}.pdf`);
 }
 
 /* Anomalies d'un véhicule : essieux avec marques différentes ou écart de gomme ≥ 5 mm */
@@ -2628,13 +2699,14 @@ function PlanningClient({ rdv = [], conges = [], onRequest, onCancel }) {
   );
 }
 
-function FieldShell({ user, children, onLogout, contact, factures = [], onFactureOpen, parcAutorise = false, vehicules = [], pneusVeh = [], interventions = [], rdv = [], conges = [], onRdvRequest, onRdvCancel, delegations = [], onPneuSave, onPneuDelete, onIntervAdd, onIntervDelete }) {
+function FieldShell({ user, children, onLogout, contact, factures = [], onFactureOpen, devis = [], onDevisPDF, onDevisRepondre, parcAutorise = false, vehicules = [], pneusVeh = [], interventions = [], rdv = [], conges = [], onRdvRequest, onRdvCancel, delegations = [], onPneuSave, onPneuDelete, onIntervAdd, onIntervDelete }) {
   const [view, setView] = useState('main');
   const [pwd, setPwd] = useState(false);
   const isClient = user.type === 'client';
   const prestaParc = !isClient && delegations.length > 0;
   const navItems = [
     { k: 'main', label: 'Accueil', Icon: LayoutDashboard },
+    ...(isClient ? [{ k: 'devis', label: 'Devis', Icon: ScrollText }] : []),
     ...(isClient ? [{ k: 'factures', label: 'Factures', Icon: FileText }] : []),
     ...(isClient && parcAutorise ? [{ k: 'parc', label: 'Mon parc', Icon: Truck }] : []),
     ...(isClient && parcAutorise ? [{ k: 'planning', label: 'Planning', Icon: Calendar }] : []),
@@ -2659,7 +2731,7 @@ function FieldShell({ user, children, onLogout, contact, factures = [], onFactur
           </div>
           <div style={{ height: 5, marginLeft: -18, marginRight: -18, background: `repeating-linear-gradient(45deg, ${c.hazard} 0 14px, ${c.ink} 14px 28px)` }} />
         </header>
-        <main style={{ flex: 1, overflowY: 'auto', padding: '20px 16px 28px' }}>{view === 'main' ? children : view === 'factures' ? <FacturesClient factures={factures} onOpen={onFactureOpen} /> : view === 'parc' ? (isClient ? <ParcClient vehicules={vehicules} pneus={pneusVeh} interventions={interventions} clientNom={user.company} /> : <ParcPrestataire vehicules={vehicules} pneus={pneusVeh} interventions={interventions} delegations={delegations} onSaveTyre={onPneuSave} onDeleteTyre={onPneuDelete} onAddInterv={onIntervAdd} onDeleteInterv={onIntervDelete} />) : view === 'planning' ? <PlanningClient rdv={rdv} conges={conges} onRequest={onRdvRequest} onCancel={onRdvCancel} /> : <ContactView contact={contact} />}</main>
+        <main style={{ flex: 1, overflowY: 'auto', padding: '20px 16px 28px' }}>{view === 'main' ? children : view === 'devis' ? <DevisClient devis={devis} onPDF={onDevisPDF} onRepondre={onDevisRepondre} /> : view === 'factures' ? <FacturesClient factures={factures} onOpen={onFactureOpen} /> : view === 'parc' ? (isClient ? <ParcClient vehicules={vehicules} pneus={pneusVeh} interventions={interventions} clientNom={user.company} /> : <ParcPrestataire vehicules={vehicules} pneus={pneusVeh} interventions={interventions} delegations={delegations} onSaveTyre={onPneuSave} onDeleteTyre={onPneuDelete} onAddInterv={onIntervAdd} onDeleteInterv={onIntervDelete} />) : view === 'planning' ? <PlanningClient rdv={rdv} conges={conges} onRequest={onRdvRequest} onCancel={onRdvCancel} /> : <ContactView contact={contact} />}</main>
         <nav style={{ display: 'flex', borderTop: `1px solid ${c.line}`, background: c.surface }}>
           {navItems.map((t) => {
             const on = view === t.k;
@@ -3320,6 +3392,164 @@ function StockView({ stock, onCreate, onUpdate, onDelete, onAdjust }) {
 /* ================================================================== */
 /*  FACTURES                                                          */
 /* ================================================================== */
+function DevisAdmin({ devis, accounts, onSave, onDelete, onPDF }) {
+  const clients = accounts.filter((a) => a.type === 'client').sort((a, b) => (a.company || '').localeCompare(b.company || ''));
+  const annee = new Date().getFullYear();
+  const nextNum = () => {
+    const n = devis.filter((d) => (d.numero || '').startsWith('D-' + annee + '-')).reduce((mx, d) => { const m = (d.numero || '').match(/-(\d+)$/); return m ? Math.max(mx, parseInt(m[1], 10)) : mx; }, 0);
+    return `D-${annee}-${String(n + 1).padStart(4, '0')}`;
+  };
+  const [clientId, setClientId] = useState('');
+  const [numero, setNumero] = useState(nextNum());
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [validite, setValidite] = useState('');
+  const [tva, setTva] = useState('20');
+  const [lignes, setLignes] = useState([{ designation: '', qte: '1', pu: '' }]);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [filtreClient, setFiltreClient] = useState('');
+
+  const setLigne = (i, k, v) => setLignes((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+  const addLigne = () => setLignes((ls) => [...ls, { designation: '', qte: '1', pu: '' }]);
+  const delLigne = (i) => setLignes((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : ls));
+  const totalHT = lignes.reduce((s, l) => s + (Number(l.qte) || 0) * (Number(l.pu) || 0), 0);
+  const totalTVA = totalHT * (Number(tva) || 0) / 100;
+  const totalTTC = totalHT + totalTVA;
+  const valid = clientId && numero.trim() && lignes.some((l) => l.designation.trim());
+
+  const submit = async () => {
+    setBusy(true); setErr('');
+    const clean = lignes.filter((l) => l.designation.trim()).map((l) => ({ designation: l.designation.trim(), qte: Number(l.qte) || 0, pu: Number(l.pu) || 0 }));
+    const res = await onSave({ clientId, numero: numero.trim(), date, validite: validite || null, lignes: clean, tva: Number(tva) || 0, totalHT, totalTVA, totalTTC, note: note.trim() });
+    setBusy(false);
+    if (res?.error) { setErr(res.error); return; }
+    setClientId(''); setLignes([{ designation: '', qte: '1', pu: '' }]); setNote(''); setValidite(''); setNumero(nextNum());
+  };
+
+  const liste = devis.filter((d) => !filtreClient || d.clientId === filtreClient).sort((a, b) => b.createdAt - a.createdAt);
+  const nomClient = (id) => { const c2 = clients.find((x) => x.id === id); return c2 ? c2.company : '—'; };
+
+  return (
+    <div>
+      <h1 style={{ margin: '0 0 16px', fontSize: 23, fontWeight: 800, color: c.ink, letterSpacing: '-0.02em' }}>Devis</h1>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, background: c.surface, border: `1px solid ${c.line}`, borderRadius: 16, padding: 16, marginBottom: 22 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: c.ink }}>Nouveau devis</div>
+        <div><label style={labelStyle}>Client</label>
+          <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={fieldStyle}>
+            <option value="">Choisir un client…</option>
+            {clients.map((cl) => <option key={cl.id} value={cl.id}>{cl.company} — {cl.name}</option>)}
+          </select></div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 120 }}><label style={labelStyle}>N° de devis</label><input style={fieldStyle} value={numero} onChange={(e) => setNumero(e.target.value)} /></div>
+          <div style={{ flex: 1, minWidth: 120 }}><label style={labelStyle}>Date</label><input type="date" style={fieldStyle} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div style={{ flex: 1, minWidth: 120 }}><label style={labelStyle}>Validité</label><input type="date" style={fieldStyle} value={validite} onChange={(e) => setValidite(e.target.value)} /></div>
+        </div>
+
+        <div>
+          <label style={labelStyle}>Prestations</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {lignes.map((l, i) => (
+              <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
+                <input style={{ ...fieldStyle, flex: 1, minWidth: 0 }} value={l.designation} onChange={(e) => setLigne(i, 'designation', e.target.value)} placeholder="Désignation (ex. Changement pneu 315/80 R22.5)" />
+                <input style={{ ...fieldStyle, width: 58, flexShrink: 0, textAlign: 'center' }} value={l.qte} onChange={(e) => setLigne(i, 'qte', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" aria-label="Quantité" />
+                <input style={{ ...fieldStyle, width: 82, flexShrink: 0, textAlign: 'right' }} value={l.pu} onChange={(e) => setLigne(i, 'pu', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="PU HT" aria-label="Prix unitaire HT" />
+                <button onClick={() => delLigne(i)} aria-label="Retirer la ligne" style={{ border: `1px solid ${c.line}`, background: c.surface, color: c.red, borderRadius: 9, padding: '10px', display: 'flex', alignItems: 'center', flexShrink: 0 }}><Trash2 size={14} /></button>
+              </div>
+            ))}
+          </div>
+          <button onClick={addLigne} style={{ marginTop: 9, display: 'inline-flex', alignItems: 'center', gap: 6, border: `1px dashed ${c.line}`, background: c.surface, color: c.ink, borderRadius: 10, padding: '8px 13px', fontSize: 13, fontWeight: 700 }}><Plus size={15} /> Ajouter une ligne</button>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ width: 110 }}><label style={labelStyle}>TVA (%)</label><input style={fieldStyle} value={tva} onChange={(e) => setTva(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" /></div>
+          <div style={{ flex: 1, minWidth: 180, background: c.paper, borderRadius: 12, padding: '10px 14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: c.muted, marginBottom: 3 }}><span>Total HT</span><span style={{ fontWeight: 700, color: c.ink }}>{euro(totalHT)}</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: c.muted, marginBottom: 3 }}><span>TVA</span><span style={{ fontWeight: 700, color: c.ink }}>{euro(totalTVA)}</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: c.ink, fontWeight: 800, borderTop: `1px solid ${c.line}`, paddingTop: 5, marginTop: 2 }}><span>Total TTC</span><span>{euro(totalTTC)}</span></div>
+          </div>
+        </div>
+
+        <div><label style={labelStyle}>Note (facultatif)</label><textarea style={{ ...fieldStyle, minHeight: 60, resize: 'vertical' }} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Conditions, précisions…" /></div>
+        {err && <div style={{ color: c.red, fontSize: 13 }}>{err}</div>}
+        <button onClick={submit} disabled={!valid || busy} style={{ width: '100%', padding: '13px', borderRadius: 12, border: 'none', background: valid && !busy ? c.amber : c.line, color: valid && !busy ? '#fff' : c.muted, fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><ScrollText size={17} /> {busy ? 'Création…' : 'Créer le devis'}</button>
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <label style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: 6 }}><Users size={14} color={c.muted} /> Filtrer par client</label>
+        <select value={filtreClient} onChange={(e) => setFiltreClient(e.target.value)} style={fieldStyle}>
+          <option value="">Tous les clients</option>
+          {clients.map((cl) => <option key={cl.id} value={cl.id}>{cl.company}</option>)}
+        </select>
+      </div>
+      {liste.length === 0 ? (
+        <div style={{ textAlign: 'center', color: c.muted, fontSize: 14, padding: '30px 0' }}>Aucun devis pour le moment.</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          {liste.map((d) => {
+            const st = DEVIS_STATUT[d.statut] || DEVIS_STATUT.envoye;
+            return (
+              <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: c.surface, border: `1px solid ${c.line}`, borderRadius: 13, padding: '12px 14px' }}>
+                <div style={{ width: 38, height: 38, borderRadius: 10, background: c.blueSoft, color: c.blue, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><ScrollText size={19} /></div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: c.ink }}>Devis {d.numero}</span>
+                    <span style={{ background: st.bg, color: st.fg, borderRadius: 999, padding: '2px 9px', fontSize: 11.5, fontWeight: 700 }}>{st.label}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: c.muted, marginTop: 2 }}>{nomClient(d.clientId)} · {new Date(d.date).toLocaleDateString('fr-FR')} · {euro(d.totalTTC)} TTC</div>
+                </div>
+                <button onClick={() => onPDF(d)} aria-label="PDF" style={{ border: `1px solid ${c.line}`, background: c.surface, color: c.ink, borderRadius: 9, padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 700 }}><Download size={15} /> PDF</button>
+                <button onClick={() => onDelete(d)} aria-label="Supprimer" style={{ border: `1px solid ${c.line}`, background: c.surface, color: c.red, borderRadius: 9, padding: '8px 10px', display: 'flex', alignItems: 'center' }}><Trash2 size={15} /></button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DevisClient({ devis, onPDF, onRepondre }) {
+  const liste = [...devis].sort((a, b) => b.createdAt - a.createdAt);
+  return (
+    <div>
+      <h1 style={{ margin: '0 0 4px', fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', color: c.ink }}>Mes devis</h1>
+      <p style={{ margin: '0 0 20px', fontSize: 13.5, color: c.muted }}>Consultez vos devis Guido et acceptez-les en un geste.</p>
+      {liste.length === 0 ? (
+        <div style={{ textAlign: 'center', color: c.muted, fontSize: 14, padding: '40px 0', background: c.surface, borderRadius: 14, border: `1px dashed ${c.line}` }}>Aucun devis disponible pour le moment.</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+          {liste.map((d) => {
+            const st = DEVIS_STATUT[d.statut] || DEVIS_STATUT.envoye;
+            return (
+              <div key={d.id} style={{ background: c.surface, border: `1px solid ${c.line}`, borderRadius: 14, padding: '13px 15px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 11, background: c.blueSoft, color: c.blue, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><ScrollText size={20} /></div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 14.5, fontWeight: 700, color: c.ink }}>Devis {d.numero}</span>
+                      <span style={{ background: st.bg, color: st.fg, borderRadius: 999, padding: '2px 9px', fontSize: 11.5, fontWeight: 700 }}>{st.label}</span>
+                    </div>
+                    <div style={{ fontSize: 12.5, color: c.muted, marginTop: 2 }}>{new Date(d.date).toLocaleDateString('fr-FR')} · {euro(d.totalTTC)} TTC</div>
+                  </div>
+                  <button onClick={() => onPDF(d)} aria-label="PDF" style={{ border: `1px solid ${c.line}`, background: c.surface, color: c.ink, borderRadius: 9, padding: '9px 11px', display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 700, flexShrink: 0 }}><Download size={15} /> PDF</button>
+                </div>
+                {d.statut === 'envoye' && (
+                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                    <button onClick={() => onRepondre(d, 'accepte')} style={{ flex: 1, border: 'none', background: c.green, color: '#fff', borderRadius: 10, padding: '11px', fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Check size={16} /> Accepter</button>
+                    <button onClick={() => onRepondre(d, 'refuse')} style={{ flex: 1, border: `1px solid ${c.line}`, background: c.surface, color: c.red, borderRadius: 10, padding: '11px', fontSize: 14, fontWeight: 700 }}>Refuser</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FacturesAdmin({ factures, accounts, onUpload, onDelete, onOpen }) {
   const clients = accounts.filter((a) => a.type === 'client').sort((a, b) => (a.company || '').localeCompare(b.company || ''));
   const [clientId, setClientId] = useState('');
@@ -3420,7 +3650,7 @@ function FacturesClient({ factures, onOpen }) {
   );
 }
 
-function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, onStatus, onDelete, onAssign, onLogout, toast, onEnableAlerts, alertsState, stock, onStockCreate, onStockUpdate, onStockDelete, onStockAdjust, clientStock, onToggleAuth, onTakeCharge, onAdvance, onRegenLink, contact, onSaveContact, onDecline, factures, onFactureUpload, onFactureDelete, onFactureOpen, champsConfig, onSaveChamps, parcClients, onToggleParc, vehicules, onVehiculeAdd, onVehiculeDelete, pneusVeh, onPneuConfig, onPneuSave, onPneuDelete, interventions, onIntervAdd, onIntervDelete, rdv, conges, onRdvAdd, onRdvStatut, onRdvDelete, onCongeAdd, onCongeDelete, delegations, onDelegToggle, onApplyPermut }) {
+function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, onStatus, onDelete, onAssign, onLogout, toast, onEnableAlerts, alertsState, stock, onStockCreate, onStockUpdate, onStockDelete, onStockAdjust, clientStock, onToggleAuth, onTakeCharge, onAdvance, onRegenLink, contact, onSaveContact, onDecline, factures, onFactureUpload, onFactureDelete, onFactureOpen, devis, onDevisSave, onDevisDelete, onDevisPDF, champsConfig, onSaveChamps, parcClients, onToggleParc, vehicules, onVehiculeAdd, onVehiculeDelete, pneusVeh, onPneuConfig, onPneuSave, onPneuDelete, interventions, onIntervAdd, onIntervDelete, rdv, conges, onRdvAdd, onRdvStatut, onRdvDelete, onCongeAdd, onCongeDelete, delegations, onDelegToggle, onApplyPermut }) {
   const [tab, setTab] = useState('dashboard');
   const [modal, setModal] = useState(false);
   const [pwd, setPwd] = useState(false);
@@ -3434,6 +3664,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
     { k: 'stock', label: 'Stock', Icon: Package, badge: aRecommander },
     { k: 'parc', label: 'Suivi de parc', Icon: Truck },
     { k: 'planning', label: 'Planning', Icon: Calendar, badge: rdv ? rdv.filter((r) => r.statut === 'demande').length : 0 },
+    { k: 'devis', label: 'Devis', Icon: ScrollText },
     { k: 'factures', label: 'Factures', Icon: FileText },
     { k: 'contact', label: 'Contact', Icon: Mail },
     { k: 'accounts', label: 'Comptes', Icon: Users },
@@ -3470,6 +3701,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
           : tab === 'stock' ? <StockView stock={stock} onCreate={onStockCreate} onUpdate={onStockUpdate} onDelete={onStockDelete} onAdjust={onStockAdjust} />
           : tab === 'parc' ? <ParcAdmin accounts={accounts} parcClients={parcClients} vehicules={vehicules} pneus={pneusVeh} interventions={interventions} delegations={delegations} onAdd={onVehiculeAdd} onDelete={onVehiculeDelete} onSaveConfig={onPneuConfig} onSaveTyre={onPneuSave} onDeleteTyre={onPneuDelete} onAddInterv={onIntervAdd} onDeleteInterv={onIntervDelete} onDelegToggle={onDelegToggle} onApplyPermut={onApplyPermut} />
           : tab === 'planning' ? <PlanningAdmin accounts={accounts} parcClients={parcClients} rdv={rdv} conges={conges} onRdvAdd={onRdvAdd} onRdvStatut={onRdvStatut} onRdvDelete={onRdvDelete} onCongeAdd={onCongeAdd} onCongeDelete={onCongeDelete} />
+          : tab === 'devis' ? <DevisAdmin devis={devis} accounts={accounts} onSave={onDevisSave} onDelete={onDevisDelete} onPDF={onDevisPDF} />
           : tab === 'factures' ? <FacturesAdmin factures={factures} accounts={accounts} onUpload={onFactureUpload} onDelete={onFactureDelete} onOpen={onFactureOpen} />
           : tab === 'contact' ? <AdminContact contact={contact} onSave={onSaveContact} />
           : <AccountsView accounts={accounts} invites={invites} onOpen={() => setModal(true)} onCopy={onCopy} onStatus={onStatus} onDelete={onDelete} stock={stock} clientStock={clientStock} onToggleAuth={onToggleAuth} onRegenLink={onRegenLink} champsConfig={champsConfig} onSaveChamps={onSaveChamps} parcClients={parcClients} onToggleParc={onToggleParc} />}
@@ -3495,6 +3727,7 @@ export default function App() {
   const [clientStock, setClientStock] = useState([]);
   const [contact, setContact] = useState(null);
   const [factures, setFactures] = useState([]);
+  const [devis, setDevis] = useState([]);
   const [champsConfig, setChampsConfig] = useState({});
   const [parcClients, setParcClients] = useState([]);
   const [vehicules, setVehicules] = useState([]);
@@ -3640,6 +3873,21 @@ export default function App() {
     load();
     const ch = supabase.channel('factures-rt')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'factures' }, load)
+      .subscribe();
+    return () => { active = false; supabase.removeChannel(ch); };
+  }, [profile]);
+
+  /* Devis (admin : tous ; client : les siens via RLS) */
+  useEffect(() => {
+    if (profile?.type !== 'admin' && profile?.type !== 'client') return;
+    let active = true;
+    const load = async () => {
+      const { data } = await supabase.from('devis').select('*').order('created_at', { ascending: false });
+      if (active && data) setDevis(data.map(mapDevis));
+    };
+    load();
+    const ch = supabase.channel('devis-rt')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'devis' }, load)
       .subscribe();
     return () => { active = false; supabase.removeChannel(ch); };
   }, [profile]);
@@ -3861,6 +4109,32 @@ export default function App() {
     if (error || !data?.signedUrl) { flash('Impossible d\'ouvrir la facture'); return; }
     window.open(data.signedUrl, '_blank');
   };
+
+  const devisSave = async ({ clientId, numero, date, validite, lignes, tva, totalHT, totalTVA, totalTTC, note }) => {
+    const { error } = await supabase.from('devis').insert({
+      client_id: clientId, numero, date_devis: date, validite,
+      lignes, tva, total_ht: totalHT, total_tva: totalTVA, total_ttc: totalTTC,
+      note: note || null, statut: 'envoye',
+    });
+    if (error) return { error: error.message };
+    flash('Devis créé');
+    return { ok: true };
+  };
+  const devisDelete = async (d) => {
+    if (!window.confirm(`Supprimer le devis ${d.numero} ? Cette action est définitive.`)) return;
+    await supabase.from('devis').delete().eq('id', d.id);
+    flash('Devis supprimé');
+  };
+  const devisPDF = async (d) => {
+    const cl = accounts.find((a) => a.id === d.clientId);
+    await downloadDevisPDF({ devis: d, clientNom: cl ? cl.company : (profile?.company || '') });
+  };
+  const devisRepondre = async (d, reponse) => {
+    if (reponse === 'refuse' && !window.confirm('Refuser ce devis ?')) return;
+    const { error } = await supabase.rpc('devis_repondre', { did: d.id, reponse });
+    if (error) { flash('Action impossible'); return; }
+    flash(reponse === 'accepte' ? 'Devis accepté' : 'Devis refusé');
+  };
   const saveChamps = async (clientId, champs) => {
     await supabase.from('client_champs').upsert({ client_id: clientId, champs }, { onConflict: 'client_id' });
     flash('Champs enregistrés');
@@ -3996,6 +4270,7 @@ export default function App() {
       stock={stock} onStockCreate={stockCreate} onStockUpdate={stockUpdate} onStockDelete={stockDelete} onStockAdjust={stockAdjust}
       clientStock={clientStock} onToggleAuth={authToggle} onTakeCharge={takeCharge} onAdvance={advance} onRegenLink={regenLink} contact={contact} onSaveContact={saveContact} onDecline={decline}
       factures={factures} onFactureUpload={factureUpload} onFactureDelete={factureDelete} onFactureOpen={factureOpen}
+      devis={devis} onDevisSave={devisSave} onDevisDelete={devisDelete} onDevisPDF={devisPDF}
       champsConfig={champsConfig} onSaveChamps={saveChamps}
       parcClients={parcClients} onToggleParc={toggleParc}
       vehicules={vehicules} onVehiculeAdd={vehiculeAdd} onVehiculeDelete={vehiculeDelete}
@@ -4017,7 +4292,7 @@ export default function App() {
   return (
     <>
       <GlobalStyle />
-      <FieldShell user={profile} onLogout={logout} contact={contact} factures={factures} onFactureOpen={factureOpen} parcAutorise={parcClients.includes(profile.id)} vehicules={vehicules} pneusVeh={pneusVeh} interventions={interventions} rdv={rdv} conges={conges} onRdvRequest={rdvRequest} onRdvCancel={rdvCancel} delegations={delegations} onPneuSave={pneuSave} onPneuDelete={pneuDelete} onIntervAdd={intervAdd} onIntervDelete={intervDelete}>
+      <FieldShell user={profile} onLogout={logout} contact={contact} factures={factures} onFactureOpen={factureOpen} devis={devis} onDevisPDF={devisPDF} onDevisRepondre={devisRepondre} parcAutorise={parcClients.includes(profile.id)} vehicules={vehicules} pneusVeh={pneusVeh} interventions={interventions} rdv={rdv} conges={conges} onRdvRequest={rdvRequest} onRdvCancel={rdvCancel} delegations={delegations} onPneuSave={pneuSave} onPneuDelete={pneuDelete} onIntervAdd={intervAdd} onIntervDelete={intervDelete}>
         {profile.type === 'client'
           ? <ClientView missions={missions} onSend={createMission} stock={stock.filter((s) => clientStock.some((r) => r.stock_id === s.id))} onEnableAlerts={enableAlerts} alertsState={alertsState} champs={champsConfig[profile.id] || []} />
           : <PrestataireView missions={missions} onAdvance={advance} alertMission={alertMission} onDismissAlert={() => setAlertMission(null)} onEnableAlerts={enableAlerts} alertsState={alertsState} />}
