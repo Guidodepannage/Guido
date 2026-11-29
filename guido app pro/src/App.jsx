@@ -3672,7 +3672,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
   return (
     <div style={{ minHeight: '100dvh', background: c.paper }}>
       <header style={{ background: c.asphalt, color: '#fff' }}>
-        <div style={{ maxWidth: 960, margin: '0 auto', padding: '13px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ maxWidth: 1180, margin: '0 auto', padding: '13px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <img src="/logo-emblem.png" alt="Guido" style={{ width: 32, height: 32, objectFit: 'contain' }} />
             <div><div style={{ fontSize: 15.5, fontWeight: 800, lineHeight: 1 }}>Guido</div><div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.06em', textTransform: 'uppercase', marginTop: 2 }}>Console admin</div></div>
@@ -3689,12 +3689,11 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
         </div>
         <div style={{ height: 5, background: `repeating-linear-gradient(45deg, ${c.hazard} 0 14px, ${c.ink} 14px 28px)` }} />
       </header>
-      <nav style={{ background: c.surface, borderBottom: `1px solid ${c.line}` }}>
-        <div style={{ maxWidth: 960, margin: '0 auto', padding: '0 12px', display: 'flex', gap: 4 }}>
-          {nav.map(({ k, label, Icon, badge }) => { const on = tab === k; return <button key={k} onClick={() => setTab(k)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '13px 14px', border: 'none', background: 'transparent', color: on ? c.ink : c.muted, fontSize: 14, fontWeight: on ? 700 : 500, borderBottom: `2.5px solid ${on ? c.amber : 'transparent'}` }}><Icon size={17} strokeWidth={on ? 2.3 : 1.9} /> {label}{badge ? <span style={{ background: c.red, color: '#fff', borderRadius: 999, fontSize: 11, fontWeight: 700, padding: '1px 6px' }}>{badge}</span> : null}</button>; })}
-        </div>
-      </nav>
-      <main style={{ maxWidth: 960, margin: '0 auto', padding: '22px 16px 40px' }}>
+      <div className="admin-body">
+        <nav className="admin-nav" style={{ background: c.surface }}>
+          {nav.map(({ k, label, Icon, badge }) => { const on = tab === k; return <button key={k} onClick={() => setTab(k)} className={`gnav-btn${on ? ' on' : ''}`}><Icon size={18} strokeWidth={on ? 2.3 : 1.9} /> {label}{badge ? <span className="gnav-badge">{badge}</span> : null}</button>; })}
+        </nav>
+        <main className="admin-main">
         {tab === 'dashboard' ? <Dashboard accounts={accounts} missions={missions} stock={stock} goMissions={() => setTab('missions')} goAccounts={() => setTab('accounts')} goStock={() => setTab('stock')} />
           : tab === 'missions' ? <AdminMissions missions={missions} accounts={accounts} onAssign={onAssign} onTakeCharge={onTakeCharge} stock={stock} onDecline={onDecline} />
           : tab === 'interventions' ? <MyInterventions missions={missions} profileId={profile.id} onAdvance={onAdvance} />
@@ -3705,7 +3704,8 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
           : tab === 'factures' ? <FacturesAdmin factures={factures} accounts={accounts} onUpload={onFactureUpload} onDelete={onFactureDelete} onOpen={onFactureOpen} />
           : tab === 'contact' ? <AdminContact contact={contact} onSave={onSaveContact} />
           : <AccountsView accounts={accounts} invites={invites} onOpen={() => setModal(true)} onCopy={onCopy} onStatus={onStatus} onDelete={onDelete} stock={stock} clientStock={clientStock} onToggleAuth={onToggleAuth} onRegenLink={onRegenLink} champsConfig={champsConfig} onSaveChamps={onSaveChamps} parcClients={parcClients} onToggleParc={onToggleParc} />}
-      </main>
+        </main>
+      </div>
       {modal && <CreateModal onClose={() => setModal(false)} onCreate={onCreate} />}
       {pwd && <PasswordModal onClose={() => setPwd(false)} />}
       {toast && <div className="pop" style={{ position: 'fixed', bottom: 22, left: '50%', transform: 'translateX(-50%)', background: c.ink, color: '#fff', borderRadius: 12, padding: '11px 18px', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, zIndex: 60 }}><Check size={16} color={c.green} /> {toast}</div>}
