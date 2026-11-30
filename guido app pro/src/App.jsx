@@ -2714,8 +2714,8 @@ function FieldShell({ user, children, onLogout, contact, factures = [], onFactur
     { k: 'contact', label: 'Contact', Icon: Mail },
   ];
   return (
-    <div style={{ minHeight: '100dvh', background: c.asphalt, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: 452, minHeight: '100dvh', background: c.paper, display: 'flex', flexDirection: 'column', boxShadow: '0 0 44px rgba(0,0,0,0.25)' }}>
+    <div className="field-root">
+      <div className="field-frame">
         <header style={{ background: c.asphalt, color: '#fff', padding: '14px 18px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -2731,17 +2731,19 @@ function FieldShell({ user, children, onLogout, contact, factures = [], onFactur
           </div>
           <div style={{ height: 5, marginLeft: -18, marginRight: -18, background: `repeating-linear-gradient(45deg, ${c.hazard} 0 14px, ${c.ink} 14px 28px)` }} />
         </header>
-        <main style={{ flex: 1, overflowY: 'auto', padding: '20px 16px 28px' }}>{view === 'main' ? children : view === 'devis' ? <DevisClient devis={devis} onPDF={onDevisPDF} onRepondre={onDevisRepondre} /> : view === 'factures' ? <FacturesClient factures={factures} onOpen={onFactureOpen} /> : view === 'parc' ? (isClient ? <ParcClient vehicules={vehicules} pneus={pneusVeh} interventions={interventions} clientNom={user.company} /> : <ParcPrestataire vehicules={vehicules} pneus={pneusVeh} interventions={interventions} delegations={delegations} onSaveTyre={onPneuSave} onDeleteTyre={onPneuDelete} onAddInterv={onIntervAdd} onDeleteInterv={onIntervDelete} />) : view === 'planning' ? <PlanningClient rdv={rdv} conges={conges} onRequest={onRdvRequest} onCancel={onRdvCancel} /> : <ContactView contact={contact} />}</main>
-        <nav style={{ display: 'flex', borderTop: `1px solid ${c.line}`, background: c.surface }}>
-          {navItems.map((t) => {
-            const on = view === t.k;
-            return (
-              <button key={t.k} onClick={() => setView(t.k)} style={{ flex: 1, border: 'none', background: 'transparent', color: on ? c.amberDark : c.muted, padding: '10px 4px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, fontSize: 11.5, fontWeight: 700 }}>
-                <t.Icon size={20} /> {t.label}
-              </button>
-            );
-          })}
-        </nav>
+        <div className="field-body">
+          <main className="field-main">{view === 'main' ? children : view === 'devis' ? <DevisClient devis={devis} onPDF={onDevisPDF} onRepondre={onDevisRepondre} /> : view === 'factures' ? <FacturesClient factures={factures} onOpen={onFactureOpen} /> : view === 'parc' ? (isClient ? <ParcClient vehicules={vehicules} pneus={pneusVeh} interventions={interventions} clientNom={user.company} /> : <ParcPrestataire vehicules={vehicules} pneus={pneusVeh} interventions={interventions} delegations={delegations} onSaveTyre={onPneuSave} onDeleteTyre={onPneuDelete} onAddInterv={onIntervAdd} onDeleteInterv={onIntervDelete} />) : view === 'planning' ? <PlanningClient rdv={rdv} conges={conges} onRequest={onRdvRequest} onCancel={onRdvCancel} /> : <ContactView contact={contact} />}</main>
+          <nav className="field-nav">
+            {navItems.map((t) => {
+              const on = view === t.k;
+              return (
+                <button key={t.k} onClick={() => setView(t.k)} className={`fnav-btn${on ? ' on' : ''}`}>
+                  <t.Icon size={20} /> {t.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
       </div>
       {pwd && <PasswordModal onClose={() => setPwd(false)} />}
     </div>
