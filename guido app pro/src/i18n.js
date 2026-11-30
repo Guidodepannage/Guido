@@ -372,6 +372,22 @@ const DICT = {
   "Devis refusé": ["Quote refused", "Wycena odrzucona", "Deviz refuzat", "Presupuesto rechazado"],
   "Action impossible": ["Action not possible", "Akcja niemożliwa", "Acțiune imposibilă", "Acción imposible"],
 
+  // Organisation
+  "Mon organisation": ["My organisation", "Moja organizacja", "Organizația mea", "Mi organización"],
+  "Ces informations s'affichent à côté de « Guido », pour toi et pour tes clients.": ["This information is shown next to “Guido”, for you and your customers.", "Te informacje są wyświetlane obok „Guido”, Tobie i Twoim klientom.", "Aceste informații apar lângă „Guido”, pentru tine și clienții tăi.", "Esta información se muestra junto a «Guido», para ti y tus clientes."],
+  "Abonnement": ["Subscription", "Abonament", "Abonament", "Suscripción"],
+  "Logo": ["Logo", "Logo", "Logo", "Logotipo"],
+  "Ajouter un logo": ["Add a logo", "Dodaj logo", "Adaugă un logo", "Añadir un logotipo"],
+  "Changer le logo": ["Change the logo", "Zmień logo", "Schimbă logoul", "Cambiar el logotipo"],
+  "Nom de l'entreprise": ["Company name", "Nazwa firmy", "Numele firmei", "Nombre de la empresa"],
+  "Aperçu de l'en-tête :": ["Header preview:", "Podgląd nagłówka:", "Previzualizare antet:", "Vista previa del encabezado:"],
+  "Organisation indisponible.": ["Organisation unavailable.", "Organizacja niedostępna.", "Organizație indisponibilă.", "Organización no disponible."],
+  "Envoi…": ["Uploading…", "Wysyłanie…", "Se încarcă…", "Subiendo…"],
+  "Enregistrement…": ["Saving…", "Zapisywanie…", "Se salvează…", "Guardando…"],
+  "Essai": ["Trial", "Okres próbny", "Probă", "Prueba"],
+  "Organisation mise à jour": ["Organisation updated", "Organizacja zaktualizowana", "Organizație actualizată", "Organización actualizada"],
+  "Logo mis à jour": ["Logo updated", "Logo zaktualizowane", "Logo actualizat", "Logotipo actualizado"],
+
   // Filtres parc
   "Filtrer": ["Filter", "Filtruj", "Filtrează", "Filtrar"],
   "Tous": ["All", "Wszystkie", "Toate", "Todos"],
