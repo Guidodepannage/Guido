@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Plus, Search, Copy, Check, Power, Trash2,
   LogOut, ShieldCheck, X, Mail, Clock, UserPlus, ClipboardList, KeyRound, BellRing,
   Package, Minus, Pencil, AlertTriangle, Eye, EyeOff, Settings, Download, FileText,
-  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter, Globe, ScrollText
+  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter, Globe, ScrollText, Building2, Upload
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import { activerNotifications } from './push';
@@ -14,6 +14,20 @@ import {
   TYPE_META, STATUS_META, initials, timeAgo, beep,
   Badge, Plate, Pill, NoteBox, GlobalStyle,
 } from './common.jsx';
+
+/* Identité de l'organisation affichée à droite de « Guido » dans les en-têtes */
+function OrgIdentite({ organisation }) {
+  if (!organisation) return null;
+  const show = organisation.logoUrl || (organisation.nom && organisation.nom !== 'Guido');
+  if (!show) return null;
+  return (
+    <>
+      <span style={{ width: 1, height: 22, background: 'rgba(255,255,255,0.25)', margin: '0 3px', flexShrink: 0 }} />
+      {organisation.logoUrl && <img src={organisation.logoUrl} alt="" style={{ height: 26, maxWidth: 80, objectFit: 'contain', flexShrink: 0 }} />}
+      {organisation.nom && organisation.nom !== 'Guido' && <span translate="no" style={{ color: 'rgba(255,255,255,0.92)', fontWeight: 700, fontSize: 13 }}>{organisation.nom}</span>}
+    </>
+  );
+}
 
 /* Sélecteur de langue (autonome : agit directement sur le moteur de traduction) */
 function LangSelect({ dark = false }) {
@@ -59,8 +73,19 @@ const mapAccount = (p) => ({
   id: p.id, type: p.role, name: p.name, company: p.company,
   phone: p.phone, email: p.email, zone: p.zone, status: p.status,
   prenom: p.prenom, siret: p.siret, adresse: p.adresse,
+  isSuper: !!p.is_super, organisationId: p.organisation_id,
   createdAt: new Date(p.created_at).getTime(),
 });
+const mapOrg = (r) => ({
+  id: r.id, nom: r.nom, logoUrl: r.logo_url,
+  statut: r.statut || 'actif', essaiFin: r.essai_fin,
+  createdAt: new Date(r.created_at).getTime(),
+});
+const ORG_STATUT = {
+  essai: { label: 'Essai', bg: '#FBEFCC', fg: '#B87D00' },
+  actif: { label: 'Actif', bg: '#E0F0E8', fg: '#1E8E5A' },
+  suspendu: { label: 'Suspendu', bg: '#FBE4E1', fg: '#D23A2C' },
+};
 
 const mapStock = (r) => ({
   id: r.id, dimension: r.dimension, marque: r.marque, etat: r.etat,
@@ -2699,7 +2724,7 @@ function PlanningClient({ rdv = [], conges = [], onRequest, onCancel }) {
   );
 }
 
-function FieldShell({ user, children, onLogout, contact, factures = [], onFactureOpen, devis = [], onDevisPDF, onDevisRepondre, parcAutorise = false, vehicules = [], pneusVeh = [], interventions = [], rdv = [], conges = [], onRdvRequest, onRdvCancel, delegations = [], onPneuSave, onPneuDelete, onIntervAdd, onIntervDelete }) {
+function FieldShell({ user, children, onLogout, contact, organisation, factures = [], onFactureOpen, devis = [], onDevisPDF, onDevisRepondre, parcAutorise = false, vehicules = [], pneusVeh = [], interventions = [], rdv = [], conges = [], onRdvRequest, onRdvCancel, delegations = [], onPneuSave, onPneuDelete, onIntervAdd, onIntervDelete }) {
   const [view, setView] = useState('main');
   const [pwd, setPwd] = useState(false);
   const isClient = user.type === 'client';
@@ -2721,6 +2746,7 @@ function FieldShell({ user, children, onLogout, contact, factures = [], onFactur
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <img src="/logo-emblem.png" alt="Guido" style={{ width: 34, height: 34, objectFit: 'contain' }} />
               <div><div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1 }}>Guido</div><div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>{user.company} · <span style={{ textTransform: 'capitalize' }}>{user.type}</span></div></div>
+              <OrgIdentite organisation={organisation} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <LangSelect dark />
@@ -3394,6 +3420,60 @@ function StockView({ stock, onCreate, onUpdate, onDelete, onAdjust }) {
 /* ================================================================== */
 /*  FACTURES                                                          */
 /* ================================================================== */
+function MonOrganisation({ organisation, onSave, onUploadLogo }) {
+  const [nom, setNom] = useState(organisation?.nom || '');
+  const [busy, setBusy] = useState(false);
+  const [upBusy, setUpBusy] = useState(false);
+  useEffect(() => { setNom(organisation?.nom || ''); }, [organisation?.id]);
+  if (!organisation) return <div style={{ color: c.muted, padding: '40px 0', textAlign: 'center' }}>Organisation indisponible.</div>;
+  const st = ORG_STATUT[organisation.statut] || ORG_STATUT.actif;
+  const save = async () => { setBusy(true); await onSave({ nom: nom.trim() }); setBusy(false); };
+  const pick = async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; setUpBusy(true); await onUploadLogo(f); setUpBusy(false); e.target.value = ''; };
+  return (
+    <div>
+      <h1 style={{ margin: '0 0 4px', fontSize: 23, fontWeight: 800, color: c.ink, letterSpacing: '-0.02em' }}>Mon organisation</h1>
+      <p style={{ margin: '0 0 20px', fontSize: 13.5, color: c.muted }}>Ces informations s'affichent à côté de « Guido », pour toi et pour tes clients.</p>
+
+      <div style={{ background: c.surface, border: `1px solid ${c.line}`, borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 480 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: c.muted }}>Abonnement</span>
+          <span style={{ background: st.bg, color: st.fg, borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 800 }}>{st.label}</span>
+          {organisation.statut === 'essai' && organisation.essaiFin && <span style={{ fontSize: 12, color: c.muted }}>jusqu'au {new Date(organisation.essaiFin).toLocaleDateString('fr-FR')}</span>}
+        </div>
+
+        <div>
+          <label style={labelStyle}>Logo</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ width: 64, height: 64, borderRadius: 12, border: `1px solid ${c.line}`, background: c.paper, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
+              {organisation.logoUrl ? <img src={organisation.logoUrl} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <Building2 size={26} color={c.muted} />}
+            </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: `1px solid ${c.line}`, background: c.surface, color: c.ink, borderRadius: 10, padding: '9px 13px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer' }}>
+              <Upload size={15} /> {upBusy ? 'Envoi…' : (organisation.logoUrl ? 'Changer le logo' : 'Ajouter un logo')}
+              <input type="file" accept="image/*" onChange={pick} disabled={upBusy} style={{ display: 'none' }} />
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label style={labelStyle}>Nom de l'entreprise</label>
+          <input style={fieldStyle} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. Dépannage Martin" />
+        </div>
+
+        <button onClick={save} disabled={busy} style={{ width: '100%', padding: '13px', borderRadius: 12, border: 'none', background: c.amber, color: '#fff', fontSize: 15, fontWeight: 800, opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </div>
+
+      <div style={{ marginTop: 18, fontSize: 12.5, color: c.muted }}>Aperçu de l'en-tête :</div>
+      <div style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 10, background: c.asphalt, borderRadius: 12, padding: '10px 14px' }}>
+        <img src="/logo-emblem.png" alt="Guido" style={{ width: 26, height: 26, objectFit: 'contain' }} />
+        <span style={{ color: '#fff', fontWeight: 800, fontSize: 15 }}>Guido</span>
+        {(organisation.logoUrl || (nom && nom !== 'Guido')) && <span style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.25)' }} />}
+        {organisation.logoUrl && <img src={organisation.logoUrl} alt="" style={{ height: 24, maxWidth: 70, objectFit: 'contain' }} />}
+        {nom && nom !== 'Guido' && <span style={{ color: 'rgba(255,255,255,0.9)', fontWeight: 700, fontSize: 13.5 }}>{nom}</span>}
+      </div>
+    </div>
+  );
+}
+
 function DevisAdmin({ devis, accounts, onSave, onDelete, onPDF }) {
   const clients = accounts.filter((a) => a.type === 'client').sort((a, b) => (a.company || '').localeCompare(b.company || ''));
   const annee = new Date().getFullYear();
@@ -3652,7 +3732,7 @@ function FacturesClient({ factures, onOpen }) {
   );
 }
 
-function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, onStatus, onDelete, onAssign, onLogout, toast, onEnableAlerts, alertsState, stock, onStockCreate, onStockUpdate, onStockDelete, onStockAdjust, clientStock, onToggleAuth, onTakeCharge, onAdvance, onRegenLink, contact, onSaveContact, onDecline, factures, onFactureUpload, onFactureDelete, onFactureOpen, devis, onDevisSave, onDevisDelete, onDevisPDF, champsConfig, onSaveChamps, parcClients, onToggleParc, vehicules, onVehiculeAdd, onVehiculeDelete, pneusVeh, onPneuConfig, onPneuSave, onPneuDelete, interventions, onIntervAdd, onIntervDelete, rdv, conges, onRdvAdd, onRdvStatut, onRdvDelete, onCongeAdd, onCongeDelete, delegations, onDelegToggle, onApplyPermut }) {
+function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, onStatus, onDelete, onAssign, onLogout, toast, onEnableAlerts, alertsState, stock, onStockCreate, onStockUpdate, onStockDelete, onStockAdjust, clientStock, onToggleAuth, onTakeCharge, onAdvance, onRegenLink, contact, onSaveContact, onDecline, factures, onFactureUpload, onFactureDelete, onFactureOpen, devis, onDevisSave, onDevisDelete, onDevisPDF, organisation, onSaveOrg, onUploadLogo, champsConfig, onSaveChamps, parcClients, onToggleParc, vehicules, onVehiculeAdd, onVehiculeDelete, pneusVeh, onPneuConfig, onPneuSave, onPneuDelete, interventions, onIntervAdd, onIntervDelete, rdv, conges, onRdvAdd, onRdvStatut, onRdvDelete, onCongeAdd, onCongeDelete, delegations, onDelegToggle, onApplyPermut }) {
   const [tab, setTab] = useState('dashboard');
   const [modal, setModal] = useState(false);
   const [pwd, setPwd] = useState(false);
@@ -3668,6 +3748,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
     { k: 'planning', label: 'Planning', Icon: Calendar, badge: rdv ? rdv.filter((r) => r.statut === 'demande').length : 0 },
     { k: 'devis', label: 'Devis', Icon: ScrollText },
     { k: 'factures', label: 'Factures', Icon: FileText },
+    { k: 'organisation', label: 'Mon organisation', Icon: Building2 },
     { k: 'contact', label: 'Contact', Icon: Mail },
     { k: 'accounts', label: 'Comptes', Icon: Users },
   ];
@@ -3678,6 +3759,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <img src="/logo-emblem.png" alt="Guido" style={{ width: 32, height: 32, objectFit: 'contain' }} />
             <div><div style={{ fontSize: 15.5, fontWeight: 800, lineHeight: 1 }}>Guido</div><div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.06em', textTransform: 'uppercase', marginTop: 2 }}>Console admin</div></div>
+            <OrgIdentite organisation={organisation} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {alertsState !== 'on' && (
@@ -3703,6 +3785,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
           : tab === 'parc' ? <ParcAdmin accounts={accounts} parcClients={parcClients} vehicules={vehicules} pneus={pneusVeh} interventions={interventions} delegations={delegations} onAdd={onVehiculeAdd} onDelete={onVehiculeDelete} onSaveConfig={onPneuConfig} onSaveTyre={onPneuSave} onDeleteTyre={onPneuDelete} onAddInterv={onIntervAdd} onDeleteInterv={onIntervDelete} onDelegToggle={onDelegToggle} onApplyPermut={onApplyPermut} />
           : tab === 'planning' ? <PlanningAdmin accounts={accounts} parcClients={parcClients} rdv={rdv} conges={conges} onRdvAdd={onRdvAdd} onRdvStatut={onRdvStatut} onRdvDelete={onRdvDelete} onCongeAdd={onCongeAdd} onCongeDelete={onCongeDelete} />
           : tab === 'devis' ? <DevisAdmin devis={devis} accounts={accounts} onSave={onDevisSave} onDelete={onDevisDelete} onPDF={onDevisPDF} />
+          : tab === 'organisation' ? <MonOrganisation organisation={organisation} onSave={onSaveOrg} onUploadLogo={onUploadLogo} />
           : tab === 'factures' ? <FacturesAdmin factures={factures} accounts={accounts} onUpload={onFactureUpload} onDelete={onFactureDelete} onOpen={onFactureOpen} />
           : tab === 'contact' ? <AdminContact contact={contact} onSave={onSaveContact} />
           : <AccountsView accounts={accounts} invites={invites} onOpen={() => setModal(true)} onCopy={onCopy} onStatus={onStatus} onDelete={onDelete} stock={stock} clientStock={clientStock} onToggleAuth={onToggleAuth} onRegenLink={onRegenLink} champsConfig={champsConfig} onSaveChamps={onSaveChamps} parcClients={parcClients} onToggleParc={onToggleParc} />}
@@ -3730,6 +3813,8 @@ export default function App() {
   const [contact, setContact] = useState(null);
   const [factures, setFactures] = useState([]);
   const [devis, setDevis] = useState([]);
+  const [organisation, setOrganisation] = useState(null);
+  const [organisations, setOrganisations] = useState([]);
   const [champsConfig, setChampsConfig] = useState({});
   const [parcClients, setParcClients] = useState([]);
   const [vehicules, setVehicules] = useState([]);
@@ -3890,6 +3975,24 @@ export default function App() {
     load();
     const ch = supabase.channel('devis-rt')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'devis' }, load)
+      .subscribe();
+    return () => { active = false; supabase.removeChannel(ch); };
+  }, [profile]);
+
+  /* Organisation de l'utilisateur (nom + logo) ; la liste complète pour le super-admin */
+  useEffect(() => {
+    if (!profile?.organisationId) { setOrganisation(null); setOrganisations([]); return; }
+    let active = true;
+    const load = async () => {
+      const { data } = await supabase.from('organisations').select('*');
+      if (!active || !data) return;
+      setOrganisations(data.map(mapOrg));
+      const mine = data.find((o) => o.id === profile.organisationId);
+      setOrganisation(mine ? mapOrg(mine) : null);
+    };
+    load();
+    const ch = supabase.channel('org-rt')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'organisations' }, load)
       .subscribe();
     return () => { active = false; supabase.removeChannel(ch); };
   }, [profile]);
@@ -4087,6 +4190,30 @@ export default function App() {
     flash('Coordonnées mises à jour');
   };
 
+  const orgSave = async ({ nom }) => {
+    if (!profile?.organisationId) return;
+    const { error } = await supabase.from('organisations').update({ nom }).eq('id', profile.organisationId);
+    if (error) { flash('Enregistrement impossible'); return; }
+    setOrganisation((o) => (o ? { ...o, nom } : o));
+    flash('Organisation mise à jour');
+  };
+  const orgLogoUpload = async (file) => {
+    if (!profile?.organisationId) return;
+    try {
+      if (!file.type.startsWith('image/')) { flash('Le logo doit être une image'); return; }
+      const ext = (file.name.split('.').pop() || 'png').replace(/[^a-zA-Z0-9]/g, '');
+      const path = `${profile.organisationId}/logo-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('logos').upload(path, file, { contentType: file.type, upsert: true });
+      if (upErr) { flash('Envoi du logo impossible'); return; }
+      const { data: pub } = supabase.storage.from('logos').getPublicUrl(path);
+      const url = pub?.publicUrl;
+      const { error } = await supabase.from('organisations').update({ logo_url: url }).eq('id', profile.organisationId);
+      if (error) { flash('Enregistrement du logo impossible'); return; }
+      setOrganisation((o) => (o ? { ...o, logoUrl: url } : o));
+      flash('Logo mis à jour');
+    } catch (e) { flash('Envoi du logo impossible'); }
+  };
+
   const factureUpload = async ({ clientId, numero, dateF, file }) => {
     try {
       if (file.type !== 'application/pdf') return { error: 'Le fichier doit être un PDF.' };
@@ -4273,6 +4400,7 @@ export default function App() {
       clientStock={clientStock} onToggleAuth={authToggle} onTakeCharge={takeCharge} onAdvance={advance} onRegenLink={regenLink} contact={contact} onSaveContact={saveContact} onDecline={decline}
       factures={factures} onFactureUpload={factureUpload} onFactureDelete={factureDelete} onFactureOpen={factureOpen}
       devis={devis} onDevisSave={devisSave} onDevisDelete={devisDelete} onDevisPDF={devisPDF}
+      organisation={organisation} onSaveOrg={orgSave} onUploadLogo={orgLogoUpload}
       champsConfig={champsConfig} onSaveChamps={saveChamps}
       parcClients={parcClients} onToggleParc={toggleParc}
       vehicules={vehicules} onVehiculeAdd={vehiculeAdd} onVehiculeDelete={vehiculeDelete}
@@ -4294,7 +4422,7 @@ export default function App() {
   return (
     <>
       <GlobalStyle />
-      <FieldShell user={profile} onLogout={logout} contact={contact} factures={factures} onFactureOpen={factureOpen} devis={devis} onDevisPDF={devisPDF} onDevisRepondre={devisRepondre} parcAutorise={parcClients.includes(profile.id)} vehicules={vehicules} pneusVeh={pneusVeh} interventions={interventions} rdv={rdv} conges={conges} onRdvRequest={rdvRequest} onRdvCancel={rdvCancel} delegations={delegations} onPneuSave={pneuSave} onPneuDelete={pneuDelete} onIntervAdd={intervAdd} onIntervDelete={intervDelete}>
+      <FieldShell user={profile} onLogout={logout} contact={contact} organisation={organisation} factures={factures} onFactureOpen={factureOpen} devis={devis} onDevisPDF={devisPDF} onDevisRepondre={devisRepondre} parcAutorise={parcClients.includes(profile.id)} vehicules={vehicules} pneusVeh={pneusVeh} interventions={interventions} rdv={rdv} conges={conges} onRdvRequest={rdvRequest} onRdvCancel={rdvCancel} delegations={delegations} onPneuSave={pneuSave} onPneuDelete={pneuDelete} onIntervAdd={intervAdd} onIntervDelete={intervDelete}>
         {profile.type === 'client'
           ? <ClientView missions={missions} onSend={createMission} stock={stock.filter((s) => clientStock.some((r) => r.stock_id === s.id))} onEnableAlerts={enableAlerts} alertsState={alertsState} champs={champsConfig[profile.id] || []} />
           : <PrestataireView missions={missions} onAdvance={advance} alertMission={alertMission} onDismissAlert={() => setAlertMission(null)} onEnableAlerts={enableAlerts} alertsState={alertsState} />}
