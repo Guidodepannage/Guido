@@ -148,6 +148,27 @@ export function GlobalStyle() {
         .gnav-badge { margin-left: 0; }
         .admin-main { padding: 20px 16px 40px; }
       }
+
+      /* --- Espace client / prestataire : nav en bas (mobile) ou à gauche (grand écran) --- */
+      .field-root { min-height: 100dvh; background: ${c.asphalt}; display: flex; justify-content: center; }
+      .field-frame { width: 100%; max-width: 452px; min-height: 100dvh; background: ${c.paper}; display: flex; flex-direction: column; box-shadow: 0 0 44px rgba(0,0,0,0.25); }
+      .field-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+      .field-main { order: 1; flex: 1; min-width: 0; overflow-y: auto; padding: 20px 16px 28px; }
+      .field-nav { order: 2; display: flex; flex-direction: row; border-top: 1px solid ${c.line}; background: ${c.surface}; }
+      .field-nav::-webkit-scrollbar { height: 0; width: 0; }
+      .fnav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: none; background: transparent; color: ${c.muted}; font-weight: 700; font-size: 11.5px; padding: 10px 4px 12px; white-space: nowrap; }
+      .fnav-btn svg { width: 20px; height: 20px; }
+      .fnav-btn.on { color: ${c.amberDark}; }
+      @media (min-width: 900px) {
+        .field-frame { max-width: 1180px; }
+        .field-body { flex-direction: row; align-items: flex-start; }
+        .field-main { padding: 24px 26px 44px; }
+        .field-nav { order: 0; flex-direction: column; gap: 3px; width: 230px; flex-shrink: 0; border-top: none; border-right: 1px solid ${c.line}; padding: 16px 12px; position: sticky; top: 0; }
+        .fnav-btn { flex: none; width: 100%; flex-direction: row; align-items: center; justify-content: flex-start; gap: 11px; text-align: left; padding: 11px 13px; border-radius: 10px; font-size: 14px; font-weight: 500; }
+        .fnav-btn svg { width: 18px; height: 18px; }
+        .fnav-btn:hover { background: ${c.paper}; }
+        .fnav-btn.on { background: ${c.amberSoft}; color: ${c.ink}; font-weight: 700; }
+      }
     `}</style>
   );
 }
