@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Plus, Search, Copy, Check, Power, Trash2,
   LogOut, ShieldCheck, X, Mail, Clock, UserPlus, ClipboardList, KeyRound, BellRing,
   Package, Minus, Pencil, AlertTriangle, Eye, EyeOff, Settings, Download, FileText,
-  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter, Globe, ScrollText, Building2, Upload
+  ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, CircleDot, Gauge, Calendar, CalendarX, RefreshCw, MoreVertical, Shuffle, ArrowRight, Filter, Globe, ScrollText, Building2, Upload, Store
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import { activerNotifications } from './push';
@@ -3420,6 +3420,93 @@ function StockView({ stock, onCreate, onUpdate, onDelete, onAdjust }) {
 /* ================================================================== */
 /*  FACTURES                                                          */
 /* ================================================================== */
+function OrganisationsAdmin({ organisations, onStatut, onCreerEspace, onCopy }) {
+  const [open, setOpen] = useState(false);
+  const [nom, setNom] = useState('');
+  const [adminNom, setAdminNom] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [lien, setLien] = useState(null);
+  const valid = nom.trim() && adminNom.trim() && email.trim();
+
+  const submit = async () => {
+    setBusy(true); setErr('');
+    const res = await onCreerEspace({ orgNom: nom.trim(), adminNom: adminNom.trim(), email: email.trim(), phone: phone.trim() });
+    setBusy(false);
+    if (res?.error) { setErr(res.error); return; }
+    setLien(res?.inviteLink || null);
+    setNom(''); setAdminNom(''); setEmail(''); setPhone(''); setOpen(false);
+  };
+
+  const liste = [...organisations].sort((a, b) => (a.nom || '').localeCompare(b.nom || ''));
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, gap: 10, flexWrap: 'wrap' }}>
+        <h1 style={{ margin: 0, fontSize: 23, fontWeight: 800, color: c.ink, letterSpacing: '-0.02em' }}>Organisations</h1>
+        <button onClick={() => { setOpen((v) => !v); setLien(null); setErr(''); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: c.amber, color: '#fff', borderRadius: 11, padding: '10px 14px', fontSize: 13.5, fontWeight: 800 }}>
+          <Plus size={16} /> Créer un espace
+        </button>
+      </div>
+      <p style={{ margin: '0 0 18px', fontSize: 13.5, color: c.muted }}>Les espaces de tes adhérents. Active ou suspends leur abonnement, ou crée un nouvel espace.</p>
+
+      {lien && (
+        <div style={{ background: c.greenSoft, border: `1px solid ${c.green}`, borderRadius: 14, padding: 14, marginBottom: 16 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 800, color: c.green, marginBottom: 8 }}>Espace créé — lien d'invitation de l'admin</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input readOnly value={lien} onFocus={(e) => e.target.select()} style={{ ...fieldStyle, fontSize: 12.5, padding: '9px 10px' }} />
+            <button onClick={() => onCopy(lien)} style={{ flexShrink: 0, border: 'none', background: c.ink, color: '#fff', borderRadius: 11, padding: '0 14px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}><Copy size={15} /> Copier</button>
+          </div>
+          <div style={{ fontSize: 12, color: c.muted, marginTop: 8 }}>Envoie ce lien à ton confrère : il choisit son mot de passe et accède à son espace.</div>
+        </div>
+      )}
+
+      {open && (
+        <div style={{ background: c.surface, border: `1px solid ${c.line}`, borderRadius: 16, padding: 16, marginBottom: 18, display: 'flex', flexDirection: 'column', gap: 13 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: c.ink }}>Nouvel espace (organisation + son admin)</div>
+          <div><label style={labelStyle}>Nom de l'organisation</label><input style={fieldStyle} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. Dépannage Martin" /></div>
+          <div><label style={labelStyle}>Nom de l'admin</label><input style={fieldStyle} value={adminNom} onChange={(e) => setAdminNom(e.target.value)} placeholder="Ex. Karim Bensaïd" /></div>
+          <div><label style={labelStyle}>E-mail de l'admin (identifiant de connexion)</label><input type="email" style={fieldStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contact@societe.fr" /></div>
+          <div><label style={labelStyle}>Téléphone (optionnel)</label><input type="tel" style={fieldStyle} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="06 12 34 56 78" /></div>
+          {err && <div style={{ color: c.red, fontSize: 13 }}>{err}</div>}
+          <button onClick={submit} disabled={!valid || busy} style={{ width: '100%', padding: '13px', borderRadius: 12, border: 'none', background: valid && !busy ? c.amber : c.line, color: valid && !busy ? '#fff' : c.muted, fontSize: 15, fontWeight: 800 }}>{busy ? 'Création…' : "Créer l'espace et générer le lien"}</button>
+          <div style={{ fontSize: 12, color: c.muted }}>L'espace démarre avec 1 mois d'essai. L'admin ne verra que ses propres données.</div>
+        </div>
+      )}
+
+      {liste.length === 0 ? (
+        <div style={{ textAlign: 'center', color: c.muted, fontSize: 14, padding: '30px 0' }}>Aucune organisation.</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          {liste.map((o) => {
+            const st = ORG_STATUT[o.statut] || ORG_STATUT.actif;
+            return (
+              <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: c.surface, border: `1px solid ${c.line}`, borderRadius: 13, padding: '12px 14px', flexWrap: 'wrap' }}>
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: c.paper, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
+                  {o.logoUrl ? <img src={o.logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <Building2 size={20} color={c.muted} />}
+                </div>
+                <div style={{ flex: 1, minWidth: 120 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span translate="no" style={{ fontSize: 14.5, fontWeight: 700, color: c.ink }}>{o.nom}</span>
+                    <span style={{ background: st.bg, color: st.fg, borderRadius: 999, padding: '2px 9px', fontSize: 11.5, fontWeight: 700 }}>{st.label}</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: c.muted, marginTop: 2 }}>Créée le {new Date(o.createdAt).toLocaleDateString('fr-FR')}{o.statut === 'essai' && o.essaiFin ? ` · essai jusqu'au ${new Date(o.essaiFin).toLocaleDateString('fr-FR')}` : ''}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 7 }}>
+                  {o.statut !== 'actif' && <button onClick={() => onStatut(o, 'actif')} style={{ border: 'none', background: c.green, color: '#fff', borderRadius: 9, padding: '8px 12px', fontSize: 12.5, fontWeight: 700 }}>Activer</button>}
+                  {o.statut !== 'suspendu' && <button onClick={() => { if (window.confirm(`Suspendre l'espace « ${o.nom} » ? Ses utilisateurs ne pourront plus se connecter.`)) onStatut(o, 'suspendu'); }} style={{ border: `1px solid ${c.line}`, background: c.surface, color: c.red, borderRadius: 9, padding: '8px 12px', fontSize: 12.5, fontWeight: 700 }}>Suspendre</button>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MonOrganisation({ organisation, onSave, onUploadLogo }) {
   const [nom, setNom] = useState(organisation?.nom || '');
   const [busy, setBusy] = useState(false);
@@ -3732,7 +3819,7 @@ function FacturesClient({ factures, onOpen }) {
   );
 }
 
-function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, onStatus, onDelete, onAssign, onLogout, toast, onEnableAlerts, alertsState, stock, onStockCreate, onStockUpdate, onStockDelete, onStockAdjust, clientStock, onToggleAuth, onTakeCharge, onAdvance, onRegenLink, contact, onSaveContact, onDecline, factures, onFactureUpload, onFactureDelete, onFactureOpen, devis, onDevisSave, onDevisDelete, onDevisPDF, organisation, onSaveOrg, onUploadLogo, champsConfig, onSaveChamps, parcClients, onToggleParc, vehicules, onVehiculeAdd, onVehiculeDelete, pneusVeh, onPneuConfig, onPneuSave, onPneuDelete, interventions, onIntervAdd, onIntervDelete, rdv, conges, onRdvAdd, onRdvStatut, onRdvDelete, onCongeAdd, onCongeDelete, delegations, onDelegToggle, onApplyPermut }) {
+function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, onStatus, onDelete, onAssign, onLogout, toast, onEnableAlerts, alertsState, stock, onStockCreate, onStockUpdate, onStockDelete, onStockAdjust, clientStock, onToggleAuth, onTakeCharge, onAdvance, onRegenLink, contact, onSaveContact, onDecline, factures, onFactureUpload, onFactureDelete, onFactureOpen, devis, onDevisSave, onDevisDelete, onDevisPDF, organisation, onSaveOrg, onUploadLogo, organisations, onOrgStatut, onCreerEspace, champsConfig, onSaveChamps, parcClients, onToggleParc, vehicules, onVehiculeAdd, onVehiculeDelete, pneusVeh, onPneuConfig, onPneuSave, onPneuDelete, interventions, onIntervAdd, onIntervDelete, rdv, conges, onRdvAdd, onRdvStatut, onRdvDelete, onCongeAdd, onCongeDelete, delegations, onDelegToggle, onApplyPermut }) {
   const [tab, setTab] = useState('dashboard');
   const [modal, setModal] = useState(false);
   const [pwd, setPwd] = useState(false);
@@ -3751,6 +3838,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
     { k: 'organisation', label: 'Mon organisation', Icon: Building2 },
     { k: 'contact', label: 'Contact', Icon: Mail },
     { k: 'accounts', label: 'Comptes', Icon: Users },
+    ...(profile?.isSuper ? [{ k: 'organisations', label: 'Organisations', Icon: Store }] : []),
   ];
   return (
     <div style={{ minHeight: '100dvh', background: c.paper }}>
@@ -3785,6 +3873,7 @@ function AdminShell({ profile, accounts, missions, invites, onCreate, onCopy, on
           : tab === 'parc' ? <ParcAdmin accounts={accounts} parcClients={parcClients} vehicules={vehicules} pneus={pneusVeh} interventions={interventions} delegations={delegations} onAdd={onVehiculeAdd} onDelete={onVehiculeDelete} onSaveConfig={onPneuConfig} onSaveTyre={onPneuSave} onDeleteTyre={onPneuDelete} onAddInterv={onIntervAdd} onDeleteInterv={onIntervDelete} onDelegToggle={onDelegToggle} onApplyPermut={onApplyPermut} />
           : tab === 'planning' ? <PlanningAdmin accounts={accounts} parcClients={parcClients} rdv={rdv} conges={conges} onRdvAdd={onRdvAdd} onRdvStatut={onRdvStatut} onRdvDelete={onRdvDelete} onCongeAdd={onCongeAdd} onCongeDelete={onCongeDelete} />
           : tab === 'devis' ? <DevisAdmin devis={devis} accounts={accounts} onSave={onDevisSave} onDelete={onDevisDelete} onPDF={onDevisPDF} />
+          : tab === 'organisations' ? <OrganisationsAdmin organisations={organisations} onStatut={onOrgStatut} onCreerEspace={onCreerEspace} onCopy={onCopy} />
           : tab === 'organisation' ? <MonOrganisation organisation={organisation} onSave={onSaveOrg} onUploadLogo={onUploadLogo} />
           : tab === 'factures' ? <FacturesAdmin factures={factures} accounts={accounts} onUpload={onFactureUpload} onDelete={onFactureDelete} onOpen={onFactureOpen} />
           : tab === 'contact' ? <AdminContact contact={contact} onSave={onSaveContact} />
@@ -4190,6 +4279,19 @@ export default function App() {
     flash('Coordonnées mises à jour');
   };
 
+  const orgStatut = async (org, statut) => {
+    const { error } = await supabase.from('organisations').update({ statut }).eq('id', org.id);
+    if (error) { flash('Action impossible'); return; }
+    setOrganisations((list) => list.map((o) => (o.id === org.id ? { ...o, statut } : o)));
+    flash(statut === 'suspendu' ? 'Espace suspendu' : statut === 'actif' ? 'Espace activé' : 'Statut mis à jour');
+  };
+  const creerEspace = async ({ orgNom, adminNom, email, phone }) => {
+    const { data: res, error } = await supabase.functions.invoke('creer-espace', { body: { orgNom, adminNom, email, phone } });
+    if (error) return { error: error.message };
+    if (res?.error) return { error: res.error };
+    flash("Espace créé — lien d'invitation prêt");
+    return { ok: true, inviteLink: res?.inviteLink };
+  };
   const orgSave = async ({ nom }) => {
     if (!profile?.organisationId) return;
     const { error } = await supabase.from('organisations').update({ nom }).eq('id', profile.organisationId);
@@ -4392,6 +4494,15 @@ export default function App() {
     </div></>;
   }
 
+  if (organisation && organisation.statut === 'suspendu' && !profile.isSuper) {
+    return <><GlobalStyle /><div style={{ minHeight: '100dvh', background: c.asphalt, color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, textAlign: 'center' }}>
+      <CalendarX size={40} color={c.amber} />
+      <div style={{ fontSize: 17, fontWeight: 700 }}>Espace suspendu</div>
+      <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', maxWidth: 320, lineHeight: 1.5 }}>L'accès à cet espace est momentanément suspendu. Contactez Guido pour le réactiver.</div>
+      <button onClick={logout} style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 16px', fontWeight: 600 }}>Se déconnecter</button>
+    </div></>;
+  }
+
   if (profile.type === 'admin') {
     return <><GlobalStyle /><AdminShell profile={profile} accounts={accounts} missions={missions} invites={invites}
       onCreate={createAccount} onCopy={copy} onStatus={setStatus} onDelete={removeAccount} onAssign={assign} onLogout={logout} toast={toast}
@@ -4401,6 +4512,7 @@ export default function App() {
       factures={factures} onFactureUpload={factureUpload} onFactureDelete={factureDelete} onFactureOpen={factureOpen}
       devis={devis} onDevisSave={devisSave} onDevisDelete={devisDelete} onDevisPDF={devisPDF}
       organisation={organisation} onSaveOrg={orgSave} onUploadLogo={orgLogoUpload}
+      organisations={organisations} onOrgStatut={orgStatut} onCreerEspace={creerEspace}
       champsConfig={champsConfig} onSaveChamps={saveChamps}
       parcClients={parcClients} onToggleParc={toggleParc}
       vehicules={vehicules} onVehiculeAdd={vehiculeAdd} onVehiculeDelete={vehiculeDelete}
