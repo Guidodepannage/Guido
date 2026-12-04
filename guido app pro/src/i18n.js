@@ -388,6 +388,23 @@ const DICT = {
   "Organisation mise à jour": ["Organisation updated", "Organizacja zaktualizowana", "Organizație actualizată", "Organización actualizada"],
   "Logo mis à jour": ["Logo updated", "Logo zaktualizowane", "Logo actualizat", "Logotipo actualizado"],
 
+  // Console super-admin (espaces / adherents)
+  "Organisations": ["Organisations", "Organizacje", "Organizații", "Organizaciones"],
+  "Créer un espace": ["Create a space", "Utwórz przestrzeń", "Creează un spațiu", "Crear un espacio"],
+  "Les espaces de tes adhérents. Active ou suspends leur abonnement, ou crée un nouvel espace.": ["Your members' spaces. Activate or suspend their subscription, or create a new space.", "Przestrzenie Twoich członków. Aktywuj lub zawieś abonament albo utwórz nową przestrzeń.", "Spațiile aderenților tăi. Activează sau suspendă abonamentul, sau creează un spațiu nou.", "Los espacios de tus miembros. Activa o suspende su suscripción, o crea un nuevo espacio."],
+  "Nouvel espace (organisation + son admin)": ["New space (organisation + its admin)", "Nowa przestrzeń (organizacja + jej administrator)", "Spațiu nou (organizație + administratorul său)", "Nuevo espacio (organización + su admin)"],
+  "Nom de l'organisation": ["Organisation name", "Nazwa organizacji", "Numele organizației", "Nombre de la organización"],
+  "Nom de l'admin": ["Admin name", "Imię administratora", "Numele administratorului", "Nombre del admin"],
+  "E-mail de l'admin (identifiant de connexion)": ["Admin email (login)", "E-mail administratora (login)", "E-mailul administratorului (autentificare)", "Correo del admin (identificador)"],
+  "Créer l'espace et générer le lien": ["Create the space and generate the link", "Utwórz przestrzeń i wygeneruj link", "Creează spațiul și generează linkul", "Crear el espacio y generar el enlace"],
+  "L'espace démarre avec 1 mois d'essai. L'admin ne verra que ses propres données.": ["The space starts with a 1-month trial. The admin will only see their own data.", "Przestrzeń startuje z miesięcznym okresem próbnym. Administrator zobaczy tylko swoje dane.", "Spațiul începe cu o lună de probă. Administratorul va vedea doar propriile date.", "El espacio empieza con 1 mes de prueba. El admin solo verá sus propios datos."],
+  "Aucune organisation.": ["No organisation.", "Brak organizacji.", "Nicio organizație.", "Ninguna organización."],
+  "Espace créé — lien d'invitation de l'admin": ["Space created — admin invitation link", "Przestrzeń utworzona — link zaproszenia administratora", "Spațiu creat — linkul de invitație al administratorului", "Espacio creado — enlace de invitación del admin"],
+  "Envoie ce lien à ton confrère : il choisit son mot de passe et accède à son espace.": ["Send this link to your colleague: they choose their password and access their space.", "Wyślij ten link koledze: wybierze hasło i uzyska dostęp do swojej przestrzeni.", "Trimite acest link colegului tău: își alege parola și accesează spațiul.", "Envía este enlace a tu colega: elige su contraseña y accede a su espacio."],
+  "Espace suspendu": ["Space suspended", "Przestrzeń zawieszona", "Spațiu suspendat", "Espacio suspendido"],
+  "L'accès à cet espace est momentanément suspendu. Contactez Guido pour le réactiver.": ["Access to this space is temporarily suspended. Contact Guido to reactivate it.", "Dostęp do tej przestrzeni jest chwilowo zawieszony. Skontaktuj się z Guido, aby go przywrócić.", "Accesul la acest spațiu este suspendat temporar. Contactează Guido pentru reactivare.", "El acceso a este espacio está suspendido temporalmente. Contacta con Guido para reactivarlo."],
+  "Espace activé": ["Space activated", "Przestrzeń aktywowana", "Spațiu activat", "Espacio activado"],
+
   // Filtres parc
   "Filtrer": ["Filter", "Filtruj", "Filtrează", "Filtrar"],
   "Tous": ["All", "Wszystkie", "Toate", "Todos"],
