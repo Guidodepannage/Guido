@@ -4286,7 +4286,11 @@ export default function App() {
     flash(statut === 'suspendu' ? 'Espace suspendu' : statut === 'actif' ? 'Espace activé' : 'Statut mis à jour');
   };
   const creerEspace = async ({ orgNom, adminNom, email, phone }) => {
-    const { data: res, error } = await supabase.functions.invoke('creer-espace', { body: { orgNom, adminNom, email, phone } });
+    const { data: { session } } = await supabase.auth.getSession();
+    const { data: res, error } = await supabase.functions.invoke('creer-espace', {
+      body: { orgNom, adminNom, email, phone },
+      headers: session ? { Authorization: `Bearer ${session.access_token}` } : {},
+    });
     if (error) {
       let msg = error.message || 'Création impossible';
       try { const body = await error.context.json(); if (body && body.error) msg = body.error; } catch (e) {}
