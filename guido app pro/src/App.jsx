@@ -4287,7 +4287,11 @@ export default function App() {
   };
   const creerEspace = async ({ orgNom, adminNom, email, phone }) => {
     const { data: res, error } = await supabase.functions.invoke('creer-espace', { body: { orgNom, adminNom, email, phone } });
-    if (error) return { error: error.message };
+    if (error) {
+      let msg = error.message || 'Création impossible';
+      try { const body = await error.context.json(); if (body && body.error) msg = body.error; } catch (e) {}
+      return { error: msg };
+    }
     if (res?.error) return { error: res.error };
     flash("Espace créé — lien d'invitation prêt");
     return { ok: true, inviteLink: res?.inviteLink };
